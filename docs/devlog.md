@@ -622,3 +622,18 @@ node validate-rotation.mjs samples/我的项目.rotation.json   # 先改 id/titl
 - 改法：`statusCache`（按卡片文件）先画缓存，后台复核；挂载期间每 5s 轻量刷新；点击时缓存 >10s 才补查。
   状态请求做 in-flight 去重，同一项目的会话来回切不再闪错状态。
 - 验证：mock:client 新增「预热 / 切会话首帧用缓存（状态请求挂起）/ 后台复核更新」三条断言；preflight 全绿。
+
+## 2026-12-12 · DSH 0.3.0 后「查看会话」全挂：是面板掉回只读样例
+
+- 反馈：升级 0.3.0 后点卡片下缘「查看会话」跳不过去，像卡片与会话之间的联系断了。
+- 定位：真机面板的连接诊断给出 `dsh-app://app/rotation/api → 503`，
+  body `{"code":"access-check-unavailable"}` —— 是本插件闸门在拒，不是宿主。
+- 根因：0.3.0 删了 `connection.requestRejection`（准入迁到 `webServer.register({auth})` +
+  `webserver/authorize`）。`gateApiAccess` 拿不到它就一律 503 → 面板探不到 API →
+  回落 `cards.js` 样例 → 样例的占位 session id 宿主不认识 → `sessions.retain: unknown session`。
+- 改法：闸门按两代宿主分支（旧 `requestRejection`；新看 handler 的 `peer`，都没有才 401），
+  路由显式 `auth:'required'`（老宿主注册失败回退）；面板加嵌入态「未连接宿主」横幅与诊断入口，
+  非 http(s) 页面先试同源相对候选、探测记录带响应体、样例行不发占位 session id。
+- 验证：`npm run preflight` 绿；`mock:auth` 25 项（新增 0.3.0 准入形态一轮）。
+- 踩坑：嵌入主区时 `#save-state/#data-src` 本来就是 `display:none`，掉线没有任何可见信号，
+  所以用户只能看到「点了没反应」——诊断入口必须放在嵌入态也看得见的位置。

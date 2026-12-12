@@ -96,6 +96,14 @@
   .iconbtn[aria-busy="true"]{opacity:.55;cursor:progress;pointer-events:none}
   .chip.chip-danger{color:color-mix(in srgb,var(--red) 74%,var(--tx2))}
   .chip.chip-danger:hover{color:var(--red);background:color-mix(in srgb,var(--red) 12%,transparent);border-color:color-mix(in srgb,var(--red) 45%,transparent)}
+  /* 未连宿主：样例数据是只读的，必须显式说明，否则「点了没反应」会被当成 bug */
+  .offline-banner{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0;padding:6px 12px;
+    border-bottom:1px solid color-mix(in srgb,var(--amber) 38%,var(--b1));
+    background:color-mix(in srgb,var(--amber) 9%,transparent);
+    font-size:var(--fs-12);color:color-mix(in srgb,var(--tx2) 88%,var(--amber))}
+  .offline-banner[hidden]{display:none}
+  .offline-banner b{font-weight:600;color:var(--tx1)}
+  .offline-banner span{min-width:0;flex:1 1 auto}
   .hint{font-size:var(--fs-12);color:var(--tx4)}
   /* 工具栏里的提示不许被挤成竖排：只允许单行截断，放不下出省略号 */
   .toolbar .hint{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1431,6 +1439,12 @@
     </div>
   </div>
 
+  <div class="offline-banner" id="offline-banner" hidden role="status">
+    <b>未连接宿主</b>
+    <span>当前显示 cards.js 只读样例：卡片里的会话是演示占位，跳转与服务操作都不可用。</span>
+    <button type="button" class="chip" id="offline-diag">连接诊断</button>
+  </div>
+
   <main class="scroll" id="stage">
     <div class="empty-wrap" id="empty" hidden>
       <div class="empty-card">
@@ -2326,7 +2340,12 @@ const ROT_TOKEN = (() => { try { return String(window.__ROTATION_TOKEN__ || '');
 async function resolveApiBase() {
   if (/^https?:/.test(location.protocol)) return API_BASE;
   const list = Array.isArray(window.__ROTATION_API_CANDIDATES__) ? window.__ROTATION_API_CANDIDATES__ : [];
-  for (const raw of list) {
+  // 桌面外壳（0.3.0 起页面跑在 dsh-app://app）只有「同源相对路径」能带上外壳凭据：
+  // 绝对 http://127.0.0.1:port 是跨源请求，会被浏览器的同源策略 / Host 闸门直接挡掉。
+  // 所以非 http(s) 页面先试相对候选，绝对候选只作后备。
+  const isAbs = (raw) => /^[a-z][a-z0-9+.-]*:/i.test(String(raw));
+  const order = [...list.filter((raw) => !isAbs(raw)), ...list.filter((raw) => isAbs(raw))];
+  for (const raw of order) {
     const candidate = String(raw).replace(/\/$/, '');
     let abs = candidate;
     try { abs = /^https?:/.test(candidate) ? candidate : new URL(candidate, location.href).toString().replace(/\/$/, ''); }
@@ -2336,8 +2355,10 @@ async function resolveApiBase() {
       const timer = setTimeout(() => ctrl.abort(), 1500);
       const r = await fetch(abs + '/health', { signal: ctrl.signal });
       clearTimeout(timer);
-      API_ATTEMPTS.push({ candidate, abs, status: r.status });
-      if (r.ok) { API_BASE = abs; return abs; }
+      if (r.ok) { API_ATTEMPTS.push({ candidate, abs, status: r.status }); API_BASE = abs; return abs; }
+      // 非 2xx 时把响应体开头记下来：401/403/503 的文案能直接区分是宿主闸门还是应用准入
+      const why = await r.text().catch(() => '');
+      API_ATTEMPTS.push({ candidate, abs, status: r.status, body: why.slice(0, 240) });
     } catch (e) {
       API_ATTEMPTS.push({ candidate, abs, error: (e && (e.name + ': ' + e.message)) || String(e) });
     }
@@ -5625,6 +5646,9 @@ window.addEventListener('message', (e) => {
 
 function openInDsh(sessionId){
   if (!sessionId) return;
+  // 只读样例（cards.js）里的 session id 是演示占位，宿主不认识。别把它发过去换一句
+  // "sessions.retain: unknown session ..."——直接说明为什么跳不过去，指向可见的诊断入口。
+  if (!API_BASE) return toast('未连接宿主：当前是 cards.js 只读样例，卡片里的会话跳转不可用（顶部「连接诊断」看原因）');
   const fallback = (why) => { toast(why); viewSession(sessionId); };
   let embedded = false;
   try { embedded = !!(window.parent && window.parent !== window); } catch { embedded = false; }
@@ -8667,16 +8691,27 @@ if (qs.get('filter')) state.filter = qs.get('filter');
   if (src) src.textContent = source === 'server'
     ? '数据源：项目 .dsh/rotation.json（可写回）'
     : source === 'static' ? '数据源：cards.js（只读样例）' : '数据源：内置 mock';
+  // 嵌入主区时 #save-state / #data-src 是隐藏的：掉线必须另给一个看得见的位置，
+  // 否则用户只看到「点了没反应」，把它当成卡片与会话之间的 bug（2026-12 DSH 0.3.0 就是这样）。
+  const offlineBanner = $('#offline-banner');
+  if (offlineBanner) offlineBanner.hidden = source === 'server';
   if (source !== 'server') {
     markSave(`未连接 ${location.origin} 的保存服务 · 点击这里看诊断`, 'warn');
+    const showDiag = () => askConfirm('连接诊断',
+      `<pre class="pgen" style="white-space:pre-wrap;max-height:340px">${esc(apiDiagnostics())}</pre>
+       <div class="mnote">把这段发我即可定位。数据源：cards.js 只是只读样例，不影响面板其它功能。</div>`,
+      '关闭', null);
     const st = $('#save-state');
-    if (st) {
+    if (st && !st.dataset.bound) {
+      st.dataset.bound = '1';
       st.style.cursor = 'pointer';
       st.title = '点击查看 API 探测诊断';
-      st.addEventListener('click', () => askConfirm('连接诊断',
-        `<pre class="pgen" style="white-space:pre-wrap;max-height:340px">${esc(apiDiagnostics())}</pre>
-         <div class="mnote">把这段发我即可定位。数据源：cards.js 只是只读样例，不影响面板其它功能。</div>`,
-        '关闭', null));
+      st.addEventListener('click', showDiag);
+    }
+    const diagBtn = $('#offline-diag');
+    if (diagBtn && !diagBtn.dataset.bound) {
+      diagBtn.dataset.bound = '1';
+      diagBtn.addEventListener('click', showDiag);
     }
   }
   else markSave('已连接：改动会写回项目 .dsh/rotation.json', 'ok');

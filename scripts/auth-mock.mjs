@@ -25,9 +25,11 @@ import { join } from 'node:path';
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 const PORT = Number(process.env.AUTH_MOCK_PORT || 4317);
 const STRICT_PORT = PORT + 1;
+const NEW_PORT = PORT + 2;   // DSH 0.3.0 准入形态（connection 没有 requestRejection）
 const BASE = '/rotation';
 const ORIGIN = `http://127.0.0.1:${PORT}`;
 const STRICT_ORIGIN = `http://127.0.0.1:${STRICT_PORT}`;
+const NEW_ORIGIN = `http://127.0.0.1:${NEW_PORT}`;
 const results = [];
 const check = (label, pass, detail = '') => {
   results.push({ label, pass });
@@ -52,6 +54,16 @@ const strictChild = spawn(process.execPath, [join(ROOT, 'scripts', 'dev-host.mjs
 let strictStderr = '';
 strictChild.stderr.on('data', (c) => { strictStderr += String(c); });
 
+// 0.3.0 形态：准入搬到 webServer 层，connection 上不再有 requestRejection。
+// 这条回归在真机上是「面板掉回 cards.js 样例、卡片会话跳不了」，所以单独跑一轮。
+const newChild = spawn(process.execPath, [join(ROOT, 'scripts', 'dev-host.mjs')], {
+  cwd: ROOT,
+  env: { ...process.env, PORT: String(NEW_PORT), BASE, MOCK_ADMISSION: '0.3' },
+  stdio: ['ignore', 'ignore', 'pipe'],
+});
+let newStderr = '';
+newChild.stderr.on('data', (c) => { newStderr += String(c); });
+
 /** 找不到卡片时路由回 404：那代表闸门放行了，只是业务上没这条 */
 const notBlocked = (res) => res.status !== 403 && res.status !== 401;
 
@@ -62,6 +74,18 @@ async function waitReady(origin, errRef) {
     try {
       const r = await fetch(`${origin}${BASE}/api/health`);
       if (r.ok) return true;
+    } catch { /* 还没起来 */ }
+  }
+  return errRef();
+}
+
+/** 新版宿主的 /api/health 无凭据时本来就该 401：拿到任何 HTTP 响应就算起来了 */
+async function waitListening(origin, errRef) {
+  for (let i = 0; i < 60; i += 1) {
+    await wait(200);
+    try {
+      await fetch(`${origin}${BASE}/api/health`);
+      return true;
     } catch { /* 还没起来 */ }
   }
   return errRef();
@@ -156,10 +180,49 @@ try {
       check('闸门：CORS 预检仍然回 204（预检带不了自定义头）', preflight.status === 204, `HTTP ${preflight.status}`);
       await preflight.text();
     }
+
+    // ── 0.3.0 准入形态：connection 没有 requestRejection ───────────────────
+    const newReady = await waitListening(NEW_ORIGIN, () => newStderr.slice(0, 200) || '超时');
+    check('0.3.0 形态的 dev-host 起来了', newReady, newReady ? NEW_ORIGIN : (newStderr.slice(0, 200) || '超时'));
+
+    if (newReady) {
+      const newGet = (path, headers) => fetch(`${NEW_ORIGIN}${BASE}${path}`, { headers });
+      const newWrite = (headers) => fetch(`${NEW_ORIGIN}${BASE}/api/candidates/delete`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...headers },
+        body: JSON.stringify({ file: 'no-such.rotation.json', nodeId: 'x', all: true }),
+      });
+
+      // 回归点：旧代码在这里回 503 access-check-unavailable，面板因此掉回只读样例。
+      const noPeer = await newGet('/api/health');
+      check('0.3.0：无准入 peer 的读 → 401（不再是 503 access-check-unavailable）',
+        noPeer.status === 401, `HTTP ${noPeer.status}`);
+      await noPeer.text();
+
+      const panelPath = await newGet('/api/health', { cookie: 'dsht-session=stub' });
+      check('0.3.0：面板（宿主准入过的 peer）读接口放行', panelPath.ok, `HTTP ${panelPath.status}`);
+      await panelPath.text();
+
+      const panelCards = await newGet('/api/cards', { cookie: 'dsht-session=stub' });
+      check('0.3.0：面板能读 /api/cards（卡片与会话的数据源）', panelCards.ok, `HTTP ${panelCards.status}`);
+      await panelCards.text();
+
+      const newHtml = await (await fetch(`${NEW_ORIGIN}${BASE}/app/`)).text();
+      const newTokenHit = newHtml.match(/window\.__ROTATION_TOKEN__=("(?:[^"\\]|\\.)*")/);
+      const newToken = newTokenHit ? JSON.parse(newTokenHit[1]) : '';
+      const cliNew = await newGet('/api/health', { 'x-rotation-token': newToken });
+      check('0.3.0：带令牌的第一方调用（CLI / 外壳）放行', cliNew.ok, `HTTP ${cliNew.status}`);
+      await cliNew.text();
+
+      const evilNew = await newWrite({ origin: 'http://evil.local', cookie: 'dsht-session=stub' });
+      check('0.3.0：跨源写仍然 403（写令牌层没被去掉）', evilNew.status === 403, `HTTP ${evilNew.status}`);
+      await evilNew.text();
+    }
   }
 } finally {
   child.kill();
   strictChild.kill();
+  newChild.kill();
   await wait(300);
 }
 

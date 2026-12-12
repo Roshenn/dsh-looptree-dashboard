@@ -1,5 +1,27 @@
 # CHANGELOG
 
+## 未发布 — DSH 0.3.0：面板接口被自身访问闸门 503 挡住，卡片→会话跳转全挂
+
+- **触发**（2026-12-12，用户反馈）：升级 DSH 0.3.0 后，点节点卡片下缘「查看会话」跳不到对应会话；
+  面板看起来正常，只是点了没反应（或回一句 `sessions.retain: unknown session session-aaaa1111-…`）。
+- **定位**：在真机面板里打开连接诊断，探测记录写明
+  `candidate /rotation/api → dsh-app://app/rotation/api → status 503`，
+  body 为 `{"code":"access-check-unavailable","error":"宿主没有提供 connection 服务，接口无法校验调用者…"}`
+  —— 是**本插件自己的闸门**在拒绝，不是宿主准入。
+- **根因**：DSH 0.3.0 删掉了 `connection.requestRejection`（upgrade-guide v0.2.2-rc.2
+  connection-page-peer：准入迁到 `webServer.register({ auth })` + `webserver/authorize`）。
+  `gateApiAccess()` 拿不到这个方法就按「无法校验调用者」回 503，于是 `/rotation/api/*` 全体 503；
+  面板 `resolveApiBase()` 探不到 API，回落到 `web/cards.js` 只读样例。样例卡片里的 session id 是
+  演示占位（`session-aaaa1111-…`），宿主当然不认识 —— 表面上像「卡片与会话的联系断了」。
+- **改法**：闸门按两代宿主分支 —— 有 `requestRejection` 走旧逻辑；没有则信任宿主路由准入
+  （`peer` 由 handler 末尾参数给出），无 peer 且无写令牌才拒（401）。路由注册显式声明
+  `auth:'required'`，老 webServer 不认该字段时回退旧写法。面板侧：嵌入态新增「未连接宿主」横幅 +
+  连接诊断入口（此前 `#save-state/#data-src` 在嵌入态是隐藏的），非 http(s) 页面先试同源相对候选，
+  探测失败记录响应体，只读样例行不再把占位 session id 发给宿主。
+- **验证**：`npm run preflight` 全绿；`mock:auth` 25 项通过，新增 0.3.0 准入形态一轮
+  （无 peer 读 → 401、有 peer 读 → 200、`/api/cards` 200、令牌通道 200、跨源写仍 403）。
+- **注意**：host 半改动要重启 DSH 才生效；只刷面板只能拿到新的横幅与诊断。
+
 ## 未发布 — 桌面窗口顶栏让开窗口按钮：红绿灯与宿主控件不再压在品牌上
 
 - **触发**（2026-11-27，用户截图圈出顶栏）：面板顶栏左上角被 macOS 红黄绿按钮压住，标题右侧

@@ -17,6 +17,13 @@ const BASE = process.env.BASE || '/rotation';
 const routes = [];
 const eventHandlers = new Set();
 const MOCK_AGENTS = process.env.MOCK_AGENTS === '1';
+/**
+ * 假宿主的准入形态：
+ * - 默认（旧版 DSH）：connection 暴露 `requestRejection`，handler 不接收 peer。
+ * - `MOCK_ADMISSION=0.3`：模拟 DSH 0.3.0——connection 没有 `requestRejection`，
+ *   准入在 webServer 层完成，handler 末尾参数拿到 Peer（这里用「有会话 cookie 就有 peer」近似）。
+ */
+const NEW_ADMISSION = process.env.MOCK_ADMISSION === '0.3';
 
 const ctx = {
   logger: console,
@@ -54,7 +61,7 @@ const ctx = {
    * 127.0.0.1，所以只复现「Origin 必须同 host」「跨站标记拒绝」「没有会话 cookie
    * 就是 401」三条），供 auth-mock 验证闸门确实接上了。
    */
-  connection: {
+  connection: NEW_ADMISSION ? {} : {
     requestRejection(req) {
       if (process.env.MOCK_FENCE !== 'strict') return undefined;
       const host = String(req.headers.host || '');
@@ -96,7 +103,9 @@ const server = createServer((req, res) => {
     res.end('no route: ' + pathname);
     return;
   }
-  Promise.resolve(route.handler(req, res)).catch((error) => {
+  // 新版宿主把准入结果作为 handler 的末尾参数传进来；旧版没有 peer。
+  const peer = NEW_ADMISSION && req.headers.cookie ? { id: 'mock-peer' } : undefined;
+  Promise.resolve(route.handler(req, res, peer)).catch((error) => {
     res.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' });
     res.end('handler error: ' + error.message);
   });
