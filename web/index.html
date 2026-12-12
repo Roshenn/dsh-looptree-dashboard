@@ -2310,6 +2310,10 @@ let API_BASE = (() => {
     const u = new URL('../api/', location.href);
     if (u.protocol === 'http:' || u.protocol === 'https:') return u.href.replace(/\/$/, '');
   } catch { /* noop */ }
+  // 非 http(s)（桌面外壳 dsh-app://）不能用注入的 __ROTATION_API_ABS__：它是 http 绝对地址，
+  // 从外壳页面发出去是跨源请求，带不了外壳凭据。留空交给 resolveApiBase 探测同源相对候选，
+  // 探不到就是「未连接」，别让 API_BASE 假非空（否则卡片照发请求、照跳转，只是全失败）。
+  if (!/^https?:/.test(location.protocol)) return '';
   const injected = window.__ROTATION_API_ABS__;
   return injected ? String(injected).replace(/\/$/, '') : '';
 })();
@@ -2363,6 +2367,8 @@ async function resolveApiBase() {
       API_ATTEMPTS.push({ candidate, abs, error: (e && (e.name + ': ' + e.message)) || String(e) });
     }
   }
+  // 一个候选都没通：明确置空，调用方才能按「只读样例」处理，而不是对着死地址发请求。
+  API_BASE = '';
   return API_BASE;
 }
 
