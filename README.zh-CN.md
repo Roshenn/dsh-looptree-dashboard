@@ -127,20 +127,30 @@
 
 ### A. 插件页 / 市场安装（常规）
 
-按 release tag 钉版本安装：
+本包已发布到 npm，最简单的 spec 是 `latest` dist-tag——永远指向最新版本：
 
 ```text
-github:Roshenn/dsh-looptree-dashboard#v0.22.1
+dsh-looptree-dashboard@latest
 ```
 
 桌面端打开 **Plugins → Add plugin** 粘贴；命令行 profile 用：
 
 ```sh
-dsh plugin --profile <profile> add github:Roshenn/dsh-looptree-dashboard#v0.22.1
+dsh plugin --profile <profile> add dsh-looptree-dashboard@latest
 ```
 
-重启 DSH，host 半才会挂载。**更新**就是换新 tag 重装；应用内 **Update** 按钮只对钉到完整
-40 位 commit 的 spec 出现。
+想从 GitHub 装也可以，用浮动 tag spec——pnpm 会解析到最高的 release tag，发新版本不用改这行：
+
+```text
+github:Roshenn/dsh-looptree-dashboard#semver:*
+```
+
+```sh
+dsh plugin --profile <profile> add "github:Roshenn/dsh-looptree-dashboard#semver:*"
+```
+
+重启 DSH，host 半才会挂载。**更新**：registry spec 会出现应用内 **Update** 按钮（Plugin Manager
+去 npm 查新版本）；浮动 GitHub spec 每次重装都解析到最新 tag。
 
 ### B. 本地检出安装（只用于开发）
 

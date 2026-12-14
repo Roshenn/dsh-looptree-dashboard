@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## 0.22.2 — 安装改为 npm `latest`，GitHub 路径浮动
+
+- **原因**：包已发布到 npm；文档里写死 `#vX.Y.Z` 会让安装命令随版本过期，用户只能装到旧版。
+- **改法**：README / README.zh-CN / INSTALL 的常规安装改为 `dsh-looptree-dashboard@latest`；
+  GitHub 备选写成 `github:Roshenn/dsh-looptree-dashboard#semver:*`（pnpm 解析到最高 tag）。
+- **更新段**：registry spec 支持应用内 **Update**；浮动 spec 每次重装取最新 tag。
+- **开发段**：link 安装明确只用于一次性验证 profile，日常 profile 走 registry。
+- **验证**：只改文档与版本号；`npm pack --dry-run` 内容不变。
+
 ## 0.22.1 — 安装方式改为 GitHub 仓库 tag 安装
 
 - **触发**（2026-12-14，用户要求）：插件的正规安装方式应是不依赖本机仓库副本的远程安装；

@@ -9,7 +9,7 @@
 
 | 层 | 是什么 | 在哪 |
 |---|---|---|
-| **插件源码（唯一真源）** | 一个 npm 包目录：`package.json` + `lib/`（host 半）+ `web/`（面板）+ `cordis.patch.yml` | 本机 `~/.dsh/dsh-looptree-dashboard`（macOS） |
+| **插件源码（唯一真源）** | 一个 npm 包目录：`package.json` + `lib/`（host 半）+ `web/`（面板）+ `cordis.patch.yml` | 本机 `~/.dsh/_dsh-plugin-dev-repo/dsh-looptree-dashboard`（macOS） |
 | **远程仓库** | Git 远端，代码唯一备份 | `git@gitee.com:jrri/dsh-looptree-dashboard.git`（分支 `main`） |
 | **运行环境** | DSH 桌面端 / dsh web 进程 + 它所在 profile 的 `node_modules` | 桌面端用 `~/.dsh/profiles/desktop`，测试用一次性 profile |
 
@@ -18,9 +18,9 @@
 - 插件**不需要构建**：没有打包步骤，`web/` 是原生 HTML/JS，改了就是改了。
 - 装进 profile 的方式是 **`link:`（本地目录软链）**：直接指到源码目录，
   **改完刷新面板即生效**（`web/`），改了 `lib/` 才重启 DSH；不用重装、不用打包。
-- 本项目**不再产出 `.tgz`**：打包产物是拷贝，装了就得每版重装，正是 link 安装要避免的。
-- 当前桌面端装的是 `link:`：`~/.dsh/profiles/desktop/package.json` →
-  `"dsh-looptree-dashboard": "link:/Users/julian/.dsh/dsh-looptree-dashboard"`。
+- **日常 profile 装 npm registry 版本**（`dsh-looptree-dashboard@<version>`，见 `INSTALL.md` §一）；
+  `link:` 只用于一次性验证 profile，不要挂进日常 profile。
+- 本项目**不再产出 `.tgz`**：打包产物是拷贝，装了就得每版重装。
 
 ---
 
@@ -49,13 +49,12 @@ node -v      # 需要 >= 20（package.json engines 已声明）
 1. 打开 DSH Desktop → 插件市场 → 添加插件。
 2. 输入**本地目录绝对路径**：`C:\dev\rotation-panel`
    （市场只接受「包名 / GitHub 地址 / 本地目录」；`.tgz` 文件路径会被拒）。
-3. 装完后确认是 link 形态：
+3. 装完后确认是 link 形态（**仅限一次性验证 profile**；日常 profile 应是 registry 版本）：
 
 ```powershell
-type $env:USERPROFILE\.dsh\profiles\desktop\package.json
-# 期望看到 "dsh-looptree-dashboard": "link:../../dsh-looptree-dashboard"
-# （相对路径：Mac 与 Windows 解析结果一致，换机器不用改这一行）
-dir $env:USERPROFILE\.dsh\profiles\desktop\node_modules\dsh-looptree-dashboard
+type $env:USERPROFILE\.dsh\profiles\rotationtest\package.json
+# 期望看到 "dsh-looptree-dashboard": "link:../../_dsh-plugin-dev-repo/dsh-looptree-dashboard"
+dir $env:USERPROFILE\.dsh\profiles\rotationtest\node_modules\dsh-looptree-dashboard
 # 期望是目录联接/符号链接指回源码
 ```
 
@@ -124,7 +123,8 @@ git clone git@gitee.com:jrri/dsh-looptree-dashboard.git && cd rotation-panel
 # 2) 自检（不需要 DSH 在跑）
 npm run preflight
 
-# 3) 装进日常 profile：桌面端市场 UI 里填仓库绝对路径（别用 CLI，见 §5）
+# 3) 日常 profile 装 npm registry 版本（插件页填 dsh-looptree-dashboard@latest）；
+#    要在真实 DSH 里联调本仓库代码，走 §2.5 的一次性 profile + link
 
 # 4) 冒烟（DSH 在跑时）
 DSH_URL=http://127.0.0.1:<端口> npm run check

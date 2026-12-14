@@ -150,20 +150,32 @@ has no build step — `web/` is served straight from disk.
 
 ### A. Plugins page or market (routine)
 
-Install the bundle pinned to a release tag:
+The package is published on npm, so the simplest spec is its `latest` dist-tag — it always resolves
+to the newest release:
 
 ```text
-github:Roshenn/dsh-looptree-dashboard#v0.22.1
+dsh-looptree-dashboard@latest
 ```
 
 In DSH Desktop, open **Plugins → Add plugin** and paste it. From a `dsh` CLI profile:
 
 ```sh
-dsh plugin --profile <profile> add github:Roshenn/dsh-looptree-dashboard#v0.22.1
+dsh plugin --profile <profile> add dsh-looptree-dashboard@latest
 ```
 
-Restart DSH so the host half mounts. **Update** is the same command with the next tag; the in-app
-**Update** button appears only for a spec pinned to a full 40-character commit.
+Installing from GitHub instead? Use the floating tag spec — pnpm resolves it to the highest release
+tag, so it never needs editing when a new version ships:
+
+```text
+github:Roshenn/dsh-looptree-dashboard#semver:*
+```
+
+```sh
+dsh plugin --profile <profile> add "github:Roshenn/dsh-looptree-dashboard#semver:*"
+```
+
+Restart DSH so the host half mounts. **Update**: the registry spec gets the in-app **Update** button
+(Plugin Manager checks npm); the floating GitHub spec resolves to the newest tag on every reinstall.
 
 ### B. From a local checkout (development only)
 

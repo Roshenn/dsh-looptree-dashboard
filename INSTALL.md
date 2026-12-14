@@ -1,19 +1,30 @@
 # 安装、更新与验证
 
-> **一句话**：常规安装走 GitHub 仓库的 **tag spec**（插件页或 `dsh plugin add`），不要求本机有
-> 仓库副本；link 安装只留给本机开发。两种方式都不要 `.tgz`。
+> **一句话**：常规安装走 **npm registry 的 `latest`**（插件页或 `dsh plugin add`），不要求本机有
+> 仓库副本；GitHub 浮动 spec `#semver:*` 是等价备选，永远解析到最新 tag；link 安装只留给本机开发。
+> 三种方式都不要 `.tgz`。
 
 ## 一、常规安装（不依赖本机仓库）
 
-在插件页（桌面端 **Plugins → Add plugin**）或命令行安装，spec 钉到 release tag：
+本包已发布到 npm。插件页（桌面端 **Plugins → Add plugin**）或命令行装 `latest`：
 
 ```text
-github:Roshenn/dsh-looptree-dashboard#v0.22.1
+dsh-looptree-dashboard@latest
 ```
 
 ```bash
 # 有可用 dsh CLI 的 profile（web / headless；desktop 由桌面端外壳管理，用插件页）
-dsh plugin --profile <profile> add github:Roshenn/dsh-looptree-dashboard#v0.22.1
+dsh plugin --profile <profile> add dsh-looptree-dashboard@latest
+```
+
+想从 GitHub 装，就用浮动 tag spec——pnpm 会解析到最高的 release tag，发新版本不用改这一行：
+
+```text
+github:Roshenn/dsh-looptree-dashboard#semver:*
+```
+
+```bash
+dsh plugin --profile <profile> add "github:Roshenn/dsh-looptree-dashboard#semver:*"
 ```
 
 装完重启 DSH：host 半在启动时挂载，`/rotation/api/*` 与 `/rotation/app/` 才会出现。
@@ -24,23 +35,19 @@ npm 安装的 `dsh` 不能管理 `desktop` profile。
 
 ## 二、更新
 
-改 spec 里的 tag 重装即可（tag spec 不会出现应用内 **Update** 按钮）：
+registry spec 会出现应用内 **Update** 按钮（Plugin Manager 去 npm 查新版本）；也可以直接重装：
 
 ```bash
-dsh plugin --profile <profile> add github:Roshenn/dsh-looptree-dashboard#v0.22.2
+dsh plugin --profile <profile> add dsh-looptree-dashboard@latest
 ```
 
-想用应用内 **Update**，就改装钉到完整 40 位 commit 的 spec：
-
-```text
-github:Roshenn/dsh-looptree-dashboard#<40 位 commit SHA>
-```
-
-每个 tag 对应的完整 SHA 在仓库的 tag / release 页可见。
+GitHub 浮动 spec（`github:Roshenn/dsh-looptree-dashboard#semver:*`）每次重装都会解析到最新 tag，
+命令永远不用改。**别再写死 `#vX.Y.Z`**：文档和安装命令会随版本过期，用户只能装到旧版。
 
 ## 三、本机开发安装（link）
 
-本机开发副本统一放在 `~/.dsh/_dsh-plugin-dev-repo/dsh-looptree-dashboard`，profile 用软链指向它：
+**只用于一次性验证 profile**：日常 profile 装 §一 的 registry spec，不要把 link 挂进它。
+本机开发副本统一放在 `~/.dsh/_dsh-plugin-dev-repo/dsh-looptree-dashboard`，验证 profile 用软链指向它：
 
 ```bash
 grep looptree ~/.dsh/profiles/desktop/package.json
@@ -49,7 +56,7 @@ ls -l ~/.dsh/profiles/desktop/node_modules/dsh-looptree-dashboard
 #   -> ../../../_dsh-plugin-dev-repo/dsh-looptree-dashboard
 ```
 
-开发副本只做暂存区：改完、提交、推送，再按 §二 把已安装的那份换成新 tag。
+开发副本只做暂存区：改完、提交、推送、发版，再按 §二 把已安装的那份换成新版本。
 
 更新步骤（只对 link 安装成立）：
 
