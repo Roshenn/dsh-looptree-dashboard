@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 0.22.1 — 安装方式改为 GitHub 仓库 tag 安装
+
+- **触发**（2026-12-14，用户要求）：插件的正规安装方式应是不依赖本机仓库副本的远程安装；
+  link 安装只保留给开发。
+- **改法**：README / README.zh-CN 的安装段改为「插件页或 `dsh plugin add` + tag spec」为常规路径，
+  link 降级为「本地检出（只用于开发）」；INSTALL.md 按常规安装 / 更新 / 开发安装 / 验证 / 排障 / 回滚重写。
+- **顺带修掉**：`engines.dsh` 原先写在 `dsh.engines` 下，DSH 只读顶层 `engines.dsh`——
+  等于从未声明过；现已挪到顶层并补 `<0.4.0-0` 上限。
+- **验证**：只改文档与 manifest；`node --check lib/index.js` 通过，`engines.dsh` 用 semver
+  （`includePrerelease: true`，与 DSH 一致）验证 0.3.0-rc.1 / 0.3.1-rc.1 通过、0.4.0 拒绝。
+
 ## 未发布 — DSH 0.3.0：面板接口被自身访问闸门 503 挡住，卡片→会话跳转全挂
 
 - **触发**（2026-12-12，用户反馈）：升级 DSH 0.3.0 后，点节点卡片下缘「查看会话」跳不到对应会话；

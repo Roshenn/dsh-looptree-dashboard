@@ -122,26 +122,39 @@
 
 ## 安装
 
-需要 **DSH ≥ 0.2.1-rc.3**、**Node ≥ 20**。插件没有构建步骤——`web/` 直接从磁盘读。
+需要 **DSH `>=0.2.1-rc.3 <0.4.0-0`**（`engines.dsh` 声明）、**Node ≥ 20**。插件没有构建步骤——
+`web/` 直接从磁盘读。
 
-### A. 已有仓库副本（开发推荐）
+### A. 插件页 / 市场安装（常规）
 
-把仓库登记成 profile 的 link 依赖，用 **DSH 自带的那份 pnpm** 安装：
+按 release tag 钉版本安装：
+
+```text
+github:Roshenn/dsh-looptree-dashboard#v0.22.1
+```
+
+桌面端打开 **Plugins → Add plugin** 粘贴；命令行 profile 用：
+
+```sh
+dsh plugin --profile <profile> add github:Roshenn/dsh-looptree-dashboard#v0.22.1
+```
+
+重启 DSH，host 半才会挂载。**更新**就是换新 tag 重装；应用内 **Update** 按钮只对钉到完整
+40 位 commit 的 spec 出现。
+
+### B. 本地检出安装（只用于开发）
+
+把检出登记成 profile 的 link 依赖，用 **DSH 自带的那份 pnpm** 安装：
 
 ```json
 // ~/.dsh/profiles/<profile>/package.json
 {
-  "dependencies": { "dsh-looptree-dashboard": "link:../../dsh-looptree-dashboard" }
+  "dependencies": { "dsh-looptree-dashboard": "link:<检出的绝对路径>" }
 }
 ```
 
-然后重启 DSH。因为 profile 指向工作树，更新就是 `git pull`：
-`web/` 改动刷新页面即生效，`lib/` 改动要重启 DSH。
-
-### B. 从 GUI 插件市场装
-
-DSH → 插件市场 → 添加插件 → 填**本仓库的绝对路径**
-（不是 `.tgz`：市场只接受目录，本仓库也不再产出 tgz）。
+然后重启 DSH。profile 指向工作树，所以 `web/` 改动刷新页面即生效，`lib/` 改动要重启。
+link 安装不会从 Git 或 registry 更新。
 
 完整步骤、profile 陷阱与回滚见 [INSTALL.md](INSTALL.md)。
 

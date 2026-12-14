@@ -145,27 +145,41 @@ did the work. The panel is the view; DSH is the engine.
 
 ## Installation
 
-Requires **DSH ≥ 0.2.1-rc.3** and **Node ≥ 20**. The plugin has no build step — `web/` is served
-straight from disk.
+Requires **DSH `>=0.2.1-rc.3 <0.4.0-0`** (declared in `engines.dsh`) and **Node ≥ 20**. The plugin
+has no build step — `web/` is served straight from disk.
 
-### A. From a checkout you already have (recommended for development)
+### A. Plugins page or market (routine)
 
-Register the repo as a link dependency of the profile you run, using **the pnpm that ships with DSH**:
+Install the bundle pinned to a release tag:
+
+```text
+github:Roshenn/dsh-looptree-dashboard#v0.22.1
+```
+
+In DSH Desktop, open **Plugins → Add plugin** and paste it. From a `dsh` CLI profile:
+
+```sh
+dsh plugin --profile <profile> add github:Roshenn/dsh-looptree-dashboard#v0.22.1
+```
+
+Restart DSH so the host half mounts. **Update** is the same command with the next tag; the in-app
+**Update** button appears only for a spec pinned to a full 40-character commit.
+
+### B. From a local checkout (development only)
+
+Register the checkout as a link dependency of the profile you run, using **the pnpm that ships
+with DSH**:
 
 ```json
 // ~/.dsh/profiles/<profile>/package.json
 {
-  "dependencies": { "dsh-looptree-dashboard": "link:../../dsh-looptree-dashboard" }
+  "dependencies": { "dsh-looptree-dashboard": "link:<absolute path to the checkout>" }
 }
 ```
 
-Then restart DSH. Because the profile points at the working tree, updating is just `git pull`:
-a `web/` change is live on the next page refresh, a `lib/` change needs a DSH restart.
-
-### B. From the GUI plugin market
-
-Open the plugin market in DSH → add plugin → paste the **absolute path of this repository**
-(not a `.tgz`; the market takes directories, and this repo no longer produces tarballs).
+Then restart DSH. The profile points at the working tree, so a `web/` change is live on the next
+page refresh and a `lib/` change needs a restart. A link install is never updated from Git or the
+registry.
 
 Full steps, profile traps and rollback: [INSTALL.md](INSTALL.md).
 
@@ -173,7 +187,7 @@ Full steps, profile traps and rollback: [INSTALL.md](INSTALL.md).
 
 ```bash
 curl -s http://127.0.0.1:<dsh-port>/rotation/api/health
-# {"ok":true,"name":"dsh-looptree-dashboard","version":"0.13.3","base":"/rotation",...}
+# {"ok":true,"name":"dsh-looptree-dashboard","version":"0.22.1","base":"/rotation",...}
 ```
 
 Then open `http://127.0.0.1:<dsh-port>/rotation/app/`, or click **轮转里程碑树** in the left sidebar.
