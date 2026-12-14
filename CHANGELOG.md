@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## 0.22.3 — 品牌图标：选定的 B · Swimlane Loop
+
+- **触发**（2026-12-14，用户选择）：在插件图标比选中，looptree 采用 **B · Swimlane Loop**——
+  一根主干分出三条圆角泳道，中间的泳道收成带琥珀色种子的循环节点。
+- **改法**：仓库根新增 `icon.svg`（36×36，选定稿逐字节复制，未改内容）；`package.json` 增加顶层
+  `"icon": "./icon.svg"` 与 `"./icon": "./icon.svg"` 导出，`files` 加入 `icon.svg`，
+  让安装包与插件页都能读到该图标。运行时代码与面板未改。
+- **验证**（2026-12-14）：`npm run preflight` 全绿；`npm pack --dry-run --json` 的打包清单含
+  `icon.svg`；`icon.svg` 与选定稿 SHA-256 一致（`465c594a…`）。
+
 ## 0.22.2 — 安装改为 npm `latest`，GitHub 路径浮动
 
 - **原因**：包已发布到 npm；文档里写死 `#vX.Y.Z` 会让安装命令随版本过期，用户只能装到旧版。

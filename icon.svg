@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" fill="none">
+  <!-- B · Swimlane Loop — three rounded swimlanes branch from one spine; the middle lane closes in a loop -->
+  <path d="M8.2 8.8h19.4M8.2 18h6.9M8.2 27.2H27.6M8.2 8.8v18.4" stroke="#168C77" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="21.3" cy="18" r="4.8" stroke="#167D62" stroke-width="3"/>
+  <circle cx="21.3" cy="18" r="2.2" fill="#E6A43A"/>
+  <circle cx="27.6" cy="8.8" r="2.3" fill="#168C77"/>
+  <circle cx="27.6" cy="27.2" r="2.3" fill="#168C77"/>
+</svg>
