@@ -1,5 +1,28 @@
 # CHANGELOG
 
+## 未发布 — 已登记项目卡片缺失时：面板提示 + 「+ 项目」可重新找回
+
+- **触发**（2026-12-20，用户反馈）：面板里找不到 `demand-collection`，打开「+ 项目」也看不到它。
+- **定位**：`~/.dsh/rotation/registry.json` 和 DSH 的 `storages/workspace.json` 都有它；
+  但项目目录里的 `.dsh/rotation.json` 不在了——`/api/cards` 回 `ENOENT` 条目，面板
+  `.filter(x => x.card)` 把它静默丢掉；同时 `/api/workspaces` 只要注册表有路径就当已登记，
+  于是「+ 项目」也不列它，形成无处可加的闭环死路。
+- **根因（数据层）**：项目仓库 2026-12-08 的 `chore: 停止跟踪 .dsh/rotation.json` 提交
+  实际用删除（`D`）而不是取消跟踪，随后 `pull --rebase` 把这个删除同步到本机：
+  `demand-collection`（`2a690a9`）、`english-chunk`（`35f269b`）、
+  `story-weft`（`7825748`）、`demo-animation-producer`（`b9218ee`）四张卡一起没了。
+  本机已从各自父提交恢复四张卡（`demo-animation-producer` 的旧 workspace 路径同步为搬家后的路径）。
+- **插件修法**：
+  - `/api/workspaces` 只把「卡片还在」的登记视为已占用；已登记但卡片缺失的工作区
+    继续出现在「+ 项目」里并标记 `stale: true`（排最前），响应补 `missingCount`。
+    走 `addProject` 已有的 stale 接管分支即可重新登记并创建卡片。
+  - 面板启动 / 自动刷新时把 `/api/cards` 的失败条目收进 `CARD_ERRORS`，用横幅明文提示
+    「N 个项目读不到卡片」并指向 git 历史恢复；不再静默消失。
+- **验证**：新增 `scripts/workspace-picker-mock.mjs`（真实 dev-host + 临时 DSH 工作区存储），
+  覆盖「缺失卡片目录仍可选 → 重新添加 → 卡片接口恢复可读」；浏览器实测横幅、下拉
+  `（已登记 · 卡片缺失）`、重新添加后横幅消失且泳道出现。`npm run preflight` 全绿。
+  真机面板恢复后显示 6 个项目，`demand-collection` 在列且「当前闭环」定位正常。
+
 ## 0.22.3 — 品牌图标：选定的 B · Swimlane Loop
 
 - **触发**（2026-12-14，用户选择）：在插件图标比选中，looptree 采用 **B · Swimlane Loop**——

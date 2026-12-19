@@ -71,6 +71,7 @@
     "mock:closure": "node scripts/closure-mock.mjs",
     "mock:prompt": "node scripts/prompt-mock.mjs",
     "mock:registry": "node scripts/registry-mock.mjs",
+    "mock:workspace-picker": "node scripts/workspace-picker-mock.mjs",
     "mock:auth": "node scripts/auth-mock.mjs",
     "mock:services": "node scripts/services-collect-mock.mjs",
     "mock:services-batch": "node scripts/services-batch-mock.mjs",

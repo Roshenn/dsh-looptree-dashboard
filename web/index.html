@@ -1444,6 +1444,7 @@
     <span>当前显示 cards.js 只读样例：卡片里的会话是演示占位，跳转与服务操作都不可用。</span>
     <button type="button" class="chip" id="offline-diag">连接诊断</button>
   </div>
+  <div class="offline-banner" id="missing-cards" hidden role="alert"></div>
 
   <main class="scroll" id="stage">
     <div class="empty-wrap" id="empty" hidden>
@@ -2403,6 +2404,32 @@ if (window.__ROTATION_VERSION__) {
 const CARDS = Array.isArray(window.ROTATION_CARDS) ? window.ROTATION_CARDS : [];
 let PROJECTS = CARDS.length ? CARDS.map(cardToProject) : MOCK_PROJECTS;
 const USING_REAL = CARDS.length > 0;
+let CARD_ERRORS = [];   // /api/cards 里读不到卡片的已登记项目：必须显式提示，不能静默消失
+
+function cardErrorsOf(cards){
+  return (Array.isArray(cards) ? cards : [])
+    .filter((x) => x && !x.card)
+    .map((x) => ({
+      id: String(x.id || ''),
+      name: String(x.name || x.id || '未命名项目'),
+      file: String(x.file || ''),
+      error: String(x.error || '读取失败'),
+    }));
+}
+
+/** 主列表只渲染读得到卡片的项目；读不到的用一条横幅点明原因与恢复入口 */
+function renderCardErrors(){
+  const el = $('#missing-cards');
+  if (!el) return;
+  if (!API_BASE || !CARD_ERRORS.length){ el.hidden = true; el.innerHTML = ''; return; }
+  el.hidden = false;
+  const names = CARD_ERRORS.map((e) => e.name).join('、');
+  el.innerHTML = `<b>${CARD_ERRORS.length} 个项目读不到卡片</b>`
+    + `<span>${esc(names)}：<code>.dsh/rotation.json</code> 缺失或无法读取。`
+    + `可从项目 git 历史里删除前的提交恢复该文件，再点「刷新」；`
+    + `文件确实丢失时，也可点「+ 项目」重新添加。</span>`;
+  el.title = CARD_ERRORS.map((e) => `${e.name}${e.file ? ' (' + e.file + ')' : ''}: ${e.error}`).join('\n');
+}
 
 /* ─────────── 状态 ─────────── */
 const state = { view:'matrix', filter:'all', focusId:'', theme:'dark', stamp:'', hideClosed:false, q:'' };
@@ -3705,6 +3732,7 @@ function render(){
   $('#matrix').hidden = state.view!=='matrix';
   $('#focus').hidden = state.view!=='focus';
   $('#stamp').textContent = state.stamp || '—';
+  renderCardErrors();
   const stampEl = $('#stamp');
   if (stampEl) stampEl.title = state.stamp ? `数据时间：${state.stamp}` : '宿主未提供同步时间（连接后自动刷新）';
   const src = $('#data-src');
@@ -6401,6 +6429,7 @@ async function reloadProjects(){
     const r = await fetch(api('/cards'));
     const j = await r.json();
     const list = (j.cards || []).filter(x => x.card);
+    CARD_ERRORS = cardErrorsOf(j.cards);
     PROJECTS = list.map(x => cardToProject(x.card, x.file));
     markDataStamp();                  // 顶栏时间只跟「这次真的拉到了卡片」走
     promptCache.clear();              // 卡片变了，prompt 的上下文也跟着变
@@ -7982,6 +8011,8 @@ $('#add-project').addEventListener('click', async () => {
   const workspaces = (payload && payload.workspaces) || [];
   const total = (payload && payload.total) || 0;
   const registeredCount = (payload && payload.registeredCount) || 0;
+  const staleCount = workspaces.filter((w) => w && w.stale).length;
+  const freshCount = Math.max(0, workspaces.length - staleCount);
 
   if (!workspaces.length) {
     const why = failure
@@ -7997,11 +8028,12 @@ $('#add-project').addEventListener('click', async () => {
   askConfirm('添加项目',
     `<div class="detail-row"><dt>工作区</dt><dd>
        <select class="dfield" id="np-ws-select" style="width:100%">
-         ${workspaces.map((w) => `<option value="${esc(w.path)}" data-title="${esc(w.title)}">${esc(w.title)}　—　${esc(w.path)}</option>`).join('')}
+         ${workspaces.map((w) => `<option value="${esc(w.path)}" data-title="${esc(w.title)}">${esc(w.title)}　—　${esc(w.path)}${w.stale ? '　（已登记 · 卡片缺失）' : ''}</option>`).join('')}
        </select>
      </dd></div>
      <div class="detail-row"><dt>名称</dt><dd><input class="dfield" id="np-name" placeholder="${esc(workspaces[0].title)}" style="width:100%"></dd></div>
-     <div class="mnote">只列出还没登记进轮转的工作区（共 ${total} 个，已登记 ${registeredCount} 个）。会在该目录下创建 <code>.dsh/rotation.json</code>（不存在时）。</div>`,
+     <div class="mnote">${staleCount ? `共 ${total} 个工作区：已登记 ${registeredCount} 个（其中 ${staleCount} 个卡片缺失），还有 ${freshCount} 个未登记。` : `只列出还没登记进轮转的工作区（共 ${total} 个，已登记 ${registeredCount} 个）。`}会在该目录下创建 <code>.dsh/rotation.json</code>（不存在时）。</div>
+     ${staleCount ? `<div class="mnote">有 ${staleCount} 个工作区已登记，但目录里的 <code>.dsh/rotation.json</code> 不见了，所以重新列在最上面。重新添加只会创建空白卡片；旧内容请先从项目 git 历史里删除前的提交恢复该文件，再回到面板刷新。</div>` : ''}`,
     '添加', async () => {
       const select = $('#np-ws-select');
       const workspace = (select && select.value) || '';
@@ -8654,6 +8686,7 @@ if (qs.get('filter')) state.filter = qs.get('filter');
         // 服务端能答就算连上了：空注册表是「还没有项目」，不是「连不上」——
         // 不能退回 cards.js 样例，否则用户永远看不到空状态引导。
         const list = (j.cards || []).filter(x => x.card);
+        CARD_ERRORS = cardErrorsOf(j.cards);
         PROJECTS = list.map(x => cardToProject(x.card, x.file));
         markDataStamp();   // 连上了并且真的读到了卡片，顶栏才有时间
         source = 'server';

@@ -46,6 +46,8 @@ try {
   await run(npm, ['run', 'mock:prompt']);
   console.log('── mock:registry ──');
   await run(npm, ['run', 'mock:registry']);
+  console.log('── mock:workspace-picker ──');
+  await run(npm, ['run', 'mock:workspace-picker']);
   console.log('── mock:context ──');
   await run(npm, ['run', 'mock:context']);
   console.log('── mock:focus-current ──');
